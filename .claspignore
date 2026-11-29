@@ -1,0 +1,8 @@
+**/**
+!dist/**
+!dist/Code.js
+!dist/Index.html
+!dist/appsscript.json
+!Code.js
+!Index.html
+!appsscript.json

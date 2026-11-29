@@ -1,0 +1,32 @@
+node_modules/
+dist/
+dist-diagnostico/
+.clasp.json
+*.log
+
+# Material de analise com dado real de executado (nome, CNJ): fica no disco,
+# fora do git. O repositorio vive em pasta sincronizada do Google Drive, e o
+# acervo de origem e a propria pasta do Drive — nao o indice.
+analise/ocr/
+analise/textos-modelos/
+analise/*.csv
+analise/*.jsonl
+analise/*-resultado.txt
+
+# Artefatos de agente (scratch): workspace do SDD e estado do Unlazy
+.superpowers/sdd/
+.unlazy/
+.unlazy-hook-state.json
+*.bak*
+_bak*/
+.clasprc.json
+.env
+__pycache__/
+dados/
+autos/
+_envio/
+_gauntlet/
+casos/
+data/
+*.plugin
+*.zip

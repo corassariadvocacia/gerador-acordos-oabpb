@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <!-- APP_STYLES -->
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">OAB</span>
+        <span class="brand-name">Gerador de Acordos <small>Seccional Paraíba</small></span>
+      </div>
+      <div class="topbar-right">
+        <span id="usuario" class="usuario"></span>
+        <button type="button" id="abrir-relatorios" class="btn btn-secundario">Relatórios</button>
+        <button type="button" id="abrir-admin" class="btn btn-secundario" hidden>Administração</button>
+        <button type="button" id="novo-acordo" class="btn btn-primario">Novo acordo</button>
+      </div>
+    </header>
+
+    <main class="board-wrap">
+      <div id="board" class="board"></div>
+      <p id="mensagem" class="mensagem" role="status"></p>
+    </main>
+
+    <div id="modal" class="modal" hidden>
+      <div class="modal-fundo" data-fechar></div>
+      <section class="modal-painel" role="dialog" aria-modal="true" aria-labelledby="titulo-form">
+        <header class="modal-topo">
+          <h2 id="titulo-form">Novo acordo</h2>
+          <button type="button" class="btn-icone" data-fechar aria-label="Fechar">×</button>
+        </header>
+
+        <form id="acordo" class="form">
+          <input type="hidden" name="idAcordo">
+          <input type="hidden" name="versao">
+          <input type="hidden" name="pedidoCentral">
+          <p id="aviso-edicao" class="ajuda" hidden></p>
+          <section id="bloco-central" class="bloco bloco-central" hidden>
+            <h3>Preenchido pela análise da Central <small id="central-pedido"></small></h3>
+            <p id="central-aceite" class="ajuda"></p>
+            <ul id="central-avisos" class="ajuda"></ul>
+            <p class="ajuda">Confira cada campo. Se mudar algo que veio da análise, explique abaixo: sem justificativa o acordo não é salvo.</p>
+            <label class="campo campo-largo">Justificativa das alterações
+              <textarea name="justificativaAnalise" rows="2" placeholder="Só se você mudou algum valor, data, processo ou forma de pagamento vindos da análise."></textarea>
+            </label>
+            <p id="central-alteracoes" class="erro"></p>
+          </section>
+          <section class="bloco">
+            <h3>Executado</h3>
+            <div class="grade">
+              <label class="campo campo-largo">Nome do executado
+                <input name="nomeExecutado" required autocomplete="off">
+              </label>
+              <label class="campo">CPF
+                <input name="cpf" inputmode="numeric" placeholder="em branco: buscar no Cadastro">
+                <button type="button" id="buscar-cadastro" class="btn-secundario">Buscar no Cadastro</button>
+                <small id="cadastro-resultado" class="ajuda"></small>
+              </label>
+              <label class="campo">Inscrição na OAB
+                <input name="oab" placeholder="32436-B" autocomplete="off">
+              </label>
+              <label class="campo campo-largo">WhatsApp
+                <input name="whatsapp" inputmode="tel" placeholder="+55 (83) 99999-9999">
+              </label>
+              <label class="campo campo-largo">Endereço completo
+                <input name="enderecoExecutado" required autocomplete="off"
+                  placeholder="Rua, nº, complemento, bairro, cidade/UF, CEP">
+              </label>
+              <label class="campo campo-largo">E-mail <small>opcional</small>
+                <input name="emailExecutado" type="email" autocomplete="off" placeholder="nome@exemplo.com">
+              </label>
+            </div>
+          </section>
+
+          <section class="bloco">
+            <h3>Processos <small>até dois</small></h3>
+            <div class="grade">
+              <label class="campo campo-largo">Processo 1
+                <input name="processo1" class="cnj" placeholder="0000000-00.0000.0.00.0000" required>
+              </label>
+              <label class="campo campo-largo">Processo 2 (opcional)
+                <input name="processo2" class="cnj" placeholder="0000000-00.0000.0.00.0000">
+              </label>
+              <label class="campo">Vara
+                <input name="vara" value="10">
+              </label>
+              <label class="campo">Subseção
+                <input name="subsecao" value="CG">
+              </label>
+            </div>
+          </section>
+
+          <section class="bloco">
+            <h3>Débito</h3>
+            <div class="grade">
+              <label class="campo">Valor principal
+                <input name="valorPrincipal" class="moeda" inputmode="numeric" placeholder="R$ 0,00" required>
+              </label>
+              <label class="campo">Valor da CDA original <small>base das custas</small>
+                <input name="valorCdaOriginal" class="moeda" inputmode="numeric" placeholder="R$ 0,00 (opcional)">
+              </label>
+            </div>
+            <p id="resumo-verbas" class="resumo-verbas"></p>
+            <fieldset class="exercicios">
+              <legend>Exercícios negociados</legend>
+              <div id="lista-exercicios" class="chips"></div>
+            </fieldset>
+          </section>
+
+          <section class="bloco">
+            <h3>Condições de pagamento</h3>
+            <p class="ajuda">
+              O principal e as taxas (honorários mais custas, no mesmo pagamento) podem ter formas
+              diferentes. Ao mudar o principal, as taxas acompanham o meio e o vencimento, e você
+              pode ajustar depois.
+            </p>
+            <div id="linhas-condicao" class="condicoes"></div>
+          </section>
+
+          <section class="bloco">
+            <h3>Honorários e custas <small>mesmo pagamento</small></h3>
+            <div class="grade">
+              <label class="campo">Honorários (% sobre o principal)
+                <input name="percentualHonorarios" class="percentual" inputmode="decimal" value="10">
+              </label>
+              <label class="campo">Valor dos honorários
+                <input name="valorHonorarios" class="moeda" inputmode="numeric" placeholder="calculado">
+              </label>
+              <label class="campo">Custas (% sobre a CDA; sem ela, sobre o principal)
+                <input name="percentualCustas" class="percentual" inputmode="decimal" value="0,5">
+              </label>
+              <label class="campo">Valor das custas
+                <input name="valorCustas" class="moeda" inputmode="numeric" placeholder="calculado">
+              </label>
+            </div>
+          </section>
+
+          <section class="bloco">
+            <h3>Fecho</h3>
+            <div class="grade">
+              <label class="campo campo-largo">Assunto
+                <select name="desfecho">
+                  <option value="parcelamento_boletos">Extinção da execução pelo parcelamento (boletos)</option>
+                  <option value="adimplemento_cartao">Extinção da execução pelo adimplemento (cartão)</option>
+                  <option value="pagamento_boleto">Extinção da execução pelo pagamento (boleto)</option>
+                  <option value="pagamento_boleto_unico">Extinção da execução pelo pagamento (boleto único)</option>
+                  <option value="suspensao_pagamento">Suspensão da execução pelo pagamento (boletos)</option>
+                  <option value="compromisso_quitacao">Compromisso de quitação</option>
+                </select>
+              </label>
+              <label class="campo">Data de envio
+                <input name="dataEnvio" type="date" required>
+              </label>
+            </div>
+          </section>
+
+          <section class="bloco previa-bloco">
+            <h3>Plano de pagamento</h3>
+            <pre id="previa-plano" class="previa">Preencha os campos e clique em calcular.</pre>
+          </section>
+
+          <section class="bloco">
+            <h3>Justificativa <small>só quando exigida</small></h3>
+            <label class="campo campo-largo">Obrigatória para honorários fora do parâmetro, "não se aplica" nas taxas
+              ou alteração depois da assinatura — atos do autorizador.
+              <textarea name="justificativa" rows="2"></textarea>
+            </label>
+          </section>
+
+          <footer class="form-acoes">
+            <span id="erro-form" class="erro"></span>
+            <button type="button" class="btn btn-secundario" data-fechar>Cancelar</button>
+            <button type="submit" class="btn btn-primario">Calcular e salvar</button>
+          </footer>
+        </form>
+      </section>
+    </div>
+
+    <div id="modal-cartao" class="modal" hidden>
+      <div class="modal-fundo" data-fechar-cartao></div>
+      <section class="modal-painel" role="dialog" aria-modal="true" aria-labelledby="titulo-cartao">
+        <header class="modal-topo">
+          <h2 id="titulo-cartao">Acordo</h2>
+          <button type="button" class="btn-icone" data-fechar-cartao aria-label="Fechar">×</button>
+        </header>
+        <div id="cartao-conteudo" class="form"></div>
+      </section>
+    </div>
+
+    <div id="modal-entrada" class="modal" hidden>
+      <div class="modal-fundo" data-fechar-entrada></div>
+      <section class="modal-painel" role="dialog" aria-modal="true" aria-labelledby="titulo-entrada">
+        <header class="modal-topo">
+          <h2 id="titulo-entrada">Informe</h2>
+          <button type="button" class="btn-icone" data-fechar-entrada aria-label="Fechar">×</button>
+        </header>
+        <div class="form">
+          <label>
+            <span id="rotulo-entrada">Valor</span>
+            <textarea id="valor-entrada" rows="3"></textarea>
+          </label>
+          <p id="erro-entrada" class="erro"></p>
+          <button type="button" id="confirmar-entrada" class="btn-primario">Confirmar</button>
+        </div>
+      </section>
+    </div>
+
+    <div id="modal-peticao" class="modal" hidden>
+      <div class="modal-fundo" data-fechar-peticao></div>
+      <section class="modal-painel" role="dialog" aria-modal="true" aria-labelledby="titulo-peticao">
+        <header class="modal-topo">
+          <h2 id="titulo-peticao">Petição da Central</h2>
+          <button type="button" class="btn-icone" data-fechar-peticao aria-label="Fechar">×</button>
+        </header>
+        <div class="form">
+          <section class="bloco">
+            <h3>Acordo gravado no Gerador</h3>
+            <p id="peticao-acordo" class="ajuda"></p>
+            <p id="peticao-descricao" class="ajuda"></p>
+            <ul id="peticao-avisos" class="ajuda"></ul>
+          </section>
+          <section class="bloco">
+            <h3>Texto da petição <small>redigido pela análise — confira antes de emitir</small></h3>
+            <label class="campo campo-largo">Texto
+              <textarea id="peticao-texto" rows="22" spellcheck="true"></textarea>
+            </label>
+            <p class="ajuda">As assinaturas de Thiago Corassari e Felipe Cornélio entram sozinhas. Lacuna para preencher bloqueia a emissão. Nada é protocolado: o arquivo vai para a pasta do caso.</p>
+          </section>
+          <p id="peticao-resultado" class="ajuda"></p>
+          <footer class="form-acoes">
+            <span id="erro-peticao" class="erro"></span>
+            <button type="button" class="btn btn-secundario" data-fechar-peticao>Cancelar</button>
+            <button type="button" id="emitir-peticao" class="btn btn-primario">Emitir petição (Docs, PDF e Word)</button>
+          </footer>
+        </div>
+      </section>
+    </div>
+
+    <div id="modal-relatorio" class="modal" hidden>
+      <div class="modal-fundo" data-fechar-relatorio></div>
+      <section class="modal-painel" role="dialog" aria-modal="true" aria-labelledby="titulo-relatorio">
+        <header class="modal-topo">
+          <h2 id="titulo-relatorio">Relatórios</h2>
+          <button type="button" class="btn-icone" data-fechar-relatorio aria-label="Fechar">×</button>
+        </header>
+        <div class="form">
+          <div class="acoes-cartao">
+            <label class="campo-inline"><span>Relatório</span>
+              <select id="relatorio-tipo">
+                <option value="etapas">Acordos por etapa</option>
+                <option value="concluidos">Acordos concluídos</option>
+              </select>
+            </label>
+            <button type="button" class="btn-secundario" data-exportar="planilha">Exportar planilha</button>
+            <button type="button" class="btn-secundario" data-exportar="pdf">Exportar PDF</button>
+          </div>
+          <div id="relatorio-conteudo" class="ajuda"></div>
+          <p id="relatorio-exportado" class="ajuda"></p>
+        </div>
+      </section>
+    </div>
+
+    <div id="modal-admin" class="modal" hidden>
+      <div class="modal-fundo" data-fechar-admin></div>
+      <section class="modal-painel" role="dialog" aria-modal="true" aria-labelledby="titulo-admin">
+        <header class="modal-topo">
+          <h2 id="titulo-admin">Administração</h2>
+          <button type="button" class="btn-icone" data-fechar-admin aria-label="Fechar">×</button>
+        </header>
+        <div class="form">
+          <section class="bloco">
+            <h3>Parâmetros</h3>
+            <div id="admin-parametros" class="grade"></div>
+            <button type="button" id="salvar-parametros" class="btn-primario">Salvar parâmetros</button>
+          </section>
+          <section class="bloco">
+            <h3>Usuários autorizados</h3>
+            <div id="admin-usuarios"></div>
+            <div class="grade">
+              <label class="campo campo-largo">E-mail <input id="usuario-email" autocomplete="off"></label>
+              <label class="campo">Nome <input id="usuario-nome" autocomplete="off"></label>
+              <label class="campo">Papel
+                <select id="usuario-papel">
+                  <option value="operador">Operador</option>
+                  <option value="autorizador">Autorizador</option>
+                  <option value="administrador">Administrador</option>
+                </select>
+              </label>
+              <label class="campo">Ativo
+                <select id="usuario-ativo"><option value="sim">Sim</option><option value="nao">Não</option></select>
+              </label>
+            </div>
+            <button type="button" id="salvar-usuario" class="btn-primario">Incluir ou alterar usuário</button>
+          </section>
+          <section class="bloco">
+            <h3>Manutenção da base</h3>
+            <p class="ajuda">Células gravadas como fórmula antes da correção de 23/09/2026 (ex.: WhatsApp que virou #ERROR!).
+              Conferir só lista; reparar regrava o texto original e registra na auditoria.</p>
+            <div class="acoes-cartao">
+              <button type="button" id="conferir-celulas" class="btn-secundario">Conferir células</button>
+              <button type="button" id="reparar-celulas" class="btn-primario">Reparar células</button>
+            </div>
+            <div id="admin-celulas" class="ajuda"></div>
+          </section>
+          <section class="bloco">
+            <h3>Integração com o Cadastro da Advocacia</h3>
+            <p class="ajuda">Acesso usado pelo servidor para buscar o CPF do executado pela inscrição. A senha fica nas propriedades do script e não volta para a tela.</p>
+            <p id="cadastro-status" class="ajuda"></p>
+            <div class="grade">
+              <label class="campo">Usuário <input id="cadastro-usuario" autocomplete="off"></label>
+              <label class="campo">Senha <input id="cadastro-senha" type="password" autocomplete="new-password"></label>
+            </div>
+            <button type="button" id="salvar-cadastro" class="btn-primario">Salvar acesso</button>
+          </section>
+          <p id="admin-mensagem" class="erro"></p>
+        </div>
+      </section>
+    </div>
+    <!-- CLIENT_SCRIPTS -->
+  </body>
+</html>
