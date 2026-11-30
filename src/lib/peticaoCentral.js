@@ -119,10 +119,15 @@ export function avisosDeCoerencia(subtipo, acordo, texto) {
   }
   const pagas = Number(acordo.parcelasPagas) || 0;
   const total = Number(acordo.parcelasTotal) || 0;
-  if (subtipo === 'extincao' && total && pagas < total) {
+  // 30/11/2026 (regra do titular): no cartao, qualquer que seja o numero de parcelas, pede-se a extincao; nos demais casos
+  // basta a informacao da operadora sobre o que foi pago - o Gerador so avisa, nunca bloqueia.
+  if (acordo.cartao && subtipo === 'suspensao') {
+    avisos.push(`O acordo ${acordo.id} é no cartão de crédito: pela regra do titular, pede-se a extinção da execução, não a suspensão.`);
+  }
+  if (subtipo === 'extincao' && total && pagas < total && !acordo.cartao) {
     avisos.push(`Extinção pedida, mas o acordo ${acordo.id} tem ${pagas} de ${total} parcelas confirmadas: confira a quitação antes de emitir.`);
   }
-  if (subtipo === 'suspensao' && total && pagas === 0) {
+  if (subtipo === 'suspensao' && total && pagas === 0 && !acordo.cartao) {
     avisos.push(`Suspensão pedida, mas nenhuma parcela do acordo ${acordo.id} está confirmada no Gerador.`);
   }
   const digitos = (v) => String(v || '').replace(/\D/g, '');

@@ -39,6 +39,9 @@ export function acordoDaInscricao(inscricao) {
   return {
     id: String(a.id_acordo), status: String(a.status || ''), nome: String(a.nome_executado || ''),
     desfecho: String(a.desfecho || ''), processos,
+    // 30/11/2026: acordo no cartao (qualquer numero de parcelas) -> peticao de extincao (regra do titular)
+    cartao: String(a.desfecho || '') === 'adimplemento_cartao' ||
+      lerTodos('Condicoes').some((c) => String(c.id_acordo) === String(a.id_acordo) && /cart/i.test(String(c.meio || ''))),
     parcelasTotal: base.length,
     parcelasPagas: base.filter((p) => String(p.situacao).toLowerCase() === 'confirmada').length
   };

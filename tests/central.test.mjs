@@ -182,6 +182,9 @@ test('coerencia com o acordo gravado', () => {
   assert.ok(avisosDeCoerencia('extincao', { ...acordo, processos: ['0911886-32.2020.4.05.8200'], parcelasPagas: 18 }, PETICAO)
     .some((a) => /não é o do acordo/.test(a)));
   assert.ok(avisosDeCoerencia('extincao', null, PETICAO).some((a) => /Não há acordo/.test(a)));
+  // 30/11/2026: cartao -> extincao mesmo com parcelas futuras; suspensao no cartao gera aviso
+  assert.deepEqual(avisosDeCoerencia('extincao', { ...acordo, cartao: true, parcelasPagas: 0 }, PETICAO), []);
+  assert.ok(avisosDeCoerencia('suspensao', { ...acordo, cartao: true }, PETICAO).some((a) => /cartão de crédito/.test(a)));
 });
 
 test('contatos do Cadastro sao lidos de forma tolerante, sem CPF', () => {
