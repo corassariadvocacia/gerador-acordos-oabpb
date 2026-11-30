@@ -60,6 +60,20 @@ test('a terceira clausula muda com o desfecho', () => {
   assert.notEqual(porParcelamento, porSuspensao);
 });
 
+// 30/11/2026 (titular): cartao pede extincao com a transacao aprovada; boletos, com a confirmacao interna da OAB/PB
+test('a terceira clausula segue a regra de cartao e da confirmacao interna', () => {
+  const cartao = clausulaTerceira('adimplemento_cartao');
+  assert.ok(cartao.includes('aprovada a transação no cartão de crédito'));
+  assert.ok(cartao.includes('extinção da execução'));
+  for (const d of ['adimplemento_cartao', 'pagamento_boleto', 'pagamento_boleto_unico', 'suspensao_pagamento']) {
+    const t = clausulaTerceira(d);
+    assert.ok(!t.includes('comprovação do pagamento'), d);
+    assert.ok(t.includes('dispensada a juntada de comprovante'), d);
+  }
+  assert.ok(clausulaTerceira('pagamento_boleto').includes('confirmado o pagamento pela parte Exequente'));
+  assert.ok(clausulaTerceira('suspensao_pagamento').includes('SUSPENSÃO'));
+});
+
 // Os acordos reais do acervo sao acentuados. Texto juridico sem acento
 // ("CLAUSULA", "divida") deprecia o documento e ja saiu assim em producao.
 test('as clausulas saem com acentuacao correta', () => {

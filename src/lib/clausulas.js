@@ -222,14 +222,24 @@ export function clausulaSegunda(acordo) {
   );
 }
 
-// Tres desfechos de pagamento compartilham exatamente a mesma redacao: o feito
-// se extingue por satisfacao da obrigacao depois da comprovacao do pagamento.
-const TERCEIRA_POR_SATISFACAO =
-  'CLÁUSULA TERCEIRA: Sem prejuízo da ratificação do presente acordo nos autos, pela ' +
-  'própria parte demandada, que atua em causa própria, após a comprovação do pagamento, a ' +
-  'parte Exequente se compromete a peticionar no bojo da execução, requerendo a ' +
+// 1.0.19 (30/11/2026, decisao do titular): a OAB/PB pede a extincao no cartao assim que a transacao e aprovada
+// (em parcela unica ou parcelada junto a operadora) e, nos boletos, quando ela mesma confirma o pagamento; a
+// confirmacao e interna e o advogado nao precisa juntar comprovante.
+const AVISO_CONFIRMACAO_INTERNA =
+  ' A confirmação do pagamento é feita internamente pela parte Exequente, sendo dispensada a ' +
+  'juntada de comprovante pela parte demandada.';
+const PEDIDO_EXTINCAO =
+  'a parte Exequente se compromete a peticionar no bojo da execução, requerendo a ' +
   'HOMOLOGAÇÃO DO ACORDO, com a prolação de sentença de extinção da execução por ' +
   'satisfação da obrigação, nos termos do art. 924, II, c/c art. 925, ambos do CPC.';
+const INICIO_TERCEIRA =
+  'CLÁUSULA TERCEIRA: Sem prejuízo da ratificação do presente acordo nos autos, pela ' +
+  'própria parte demandada, que atua em causa própria, ';
+const TERCEIRA_CARTAO =
+  INICIO_TERCEIRA + 'aprovada a transação no cartão de crédito, em parcela única ou parcelada junto à ' +
+  'operadora do cartão, ' + PEDIDO_EXTINCAO + AVISO_CONFIRMACAO_INTERNA;
+const TERCEIRA_POR_SATISFACAO =
+  INICIO_TERCEIRA + 'confirmado o pagamento pela parte Exequente, ' + PEDIDO_EXTINCAO + AVISO_CONFIRMACAO_INTERNA;
 
 const DESFECHOS = {
   parcelamento_boletos:
@@ -238,14 +248,14 @@ const DESFECHOS = {
     'peticionar no bojo da execução, requerendo a HOMOLOGAÇÃO DO ACORDO, com a prolação de ' +
     'sentença de extinção do feito, sem prejuízo da retomada do feito na hipótese de ' +
     'descumprimento da composição.',
-  adimplemento_cartao: TERCEIRA_POR_SATISFACAO,
+  adimplemento_cartao: TERCEIRA_CARTAO,
   pagamento_boleto: TERCEIRA_POR_SATISFACAO,
   pagamento_boleto_unico: TERCEIRA_POR_SATISFACAO,
   suspensao_pagamento:
     'CLÁUSULA TERCEIRA: Sem prejuízo da ratificação do presente acordo nos autos, pela ' +
-    'própria parte demandada, que atua em causa própria, após a comprovação do pagamento, a ' +
-    'parte Exequente se compromete a peticionar no bojo da execução, requerendo a ' +
-    'SUSPENSÃO do feito pelo prazo do acordo, nos termos do art. 922 do CPC.',
+    'própria parte demandada, que atua em causa própria, confirmado o pagamento pela parte ' +
+    'Exequente, esta se compromete a peticionar no bojo da execução, requerendo a ' +
+    'SUSPENSÃO do feito pelo prazo do acordo, nos termos do art. 922 do CPC.' + AVISO_CONFIRMACAO_INTERNA,
   compromisso_quitacao:
     'CLÁUSULA TERCEIRA: O(A) DEVEDOR(A) se compromete a negociar e quitar integralmente o ' +
     'débito confessado, sob os termos do programa de recuperação fiscal vigente. O não ' +
