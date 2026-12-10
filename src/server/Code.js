@@ -25,10 +25,11 @@ import {
 import { acordoParaQuadro } from '../lib/quadro.js';
 import { montarChecklist } from '../lib/fluxo.js';
 import { historicoDoAcordo, registrarEvento } from './auditoria.js';
-import { autorizarAmbiente, contaAtiva } from './ambiente.js';
+import { autorizarAmbiente, contaAtiva, garantirGatilhosDoAdministrador } from './ambiente.js';
 import { propostaDoRegistro } from '../lib/proposta.js';
 import { prefillAcordo, conferirAlteracoes, registrarNaCentral, pedidoDaCentral } from './centralService.js';
 import { prefillPeticao, emitirPeticao } from './peticaoService.js';
+import { abrirArquivoDoAcordo } from './documentoService.js';
 
 
 // Unico ponto HTTP do aplicativo. Nao existe rota de diagnostico aqui: os modos
@@ -170,6 +171,7 @@ export function getBootstrapData() {
   // vem antes de qualquer leitura de dado de negocio: quem nao esta na lista
   // nao recebe payload nenhum.
   const usuario = autorizarAmbiente();
+  garantirGatilhosDoAdministrador(usuario);
   return {
     usuario,
     versao: VERSAO,
@@ -283,6 +285,13 @@ export function getAcordo(idAcordo) {
   });
 }
 
+// 1.0.20: "abrir" do cartao passa por aqui. Arquivo intacto abre direto; na
+// lixeira da propria conta, e restaurado; excluido, e reconstituido da Base.
+export function abrirArquivoAcordo(idArquivo) {
+  const usuario = exigirPermissao('verRelatorio');
+  return serializavel(abrirArquivoDoAcordo(idArquivo, usuario.email));
+}
+
 // Protocolo marcado por CNJ. Todos os operadores podem marcar; o acordo so
 // conclui quando nao resta CNJ nem pagamento exigivel pendente.
 export function marcarProtocolo(idAcordo, idProcesso) {
@@ -339,6 +348,7 @@ export function definirParametros(mudancas) {
 export {
   autorizarAmbiente,
   backupDiario,
+  backupArquivos,
   configurarAcordos,
   garantirAmbiente,
   inicializarAmbiente,

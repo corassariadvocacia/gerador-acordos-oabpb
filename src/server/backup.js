@@ -32,5 +32,11 @@ export function instalarGatilhos() {
     ScriptApp.newTrigger('backupDiario').timeBased().atHour(2).everyDays(1).create();
     criados.push('backupDiario');
   }
+  // 1.0.20: copia, na conta de quem instala (o titular), de tudo o que as
+  // operadoras geram no acervo.
+  if (!existentes.includes('backupArquivos')) {
+    ScriptApp.newTrigger('backupArquivos').timeBased().everyMinutes(15).create();
+    criados.push('backupArquivos');
+  }
   return { criados };
 }

@@ -19,8 +19,12 @@ test('o manifest nao exige escopo alem do que a conta ja concedeu', () => {
   );
   assert.deepEqual(
     (manifest.dependencies || {}).enabledAdvancedServices || [],
-    [{ userSymbol: 'Docs', serviceId: 'docs', version: 'v1' }],
-    'somente Docs e usado para paginacao, no escopo documents existente'
+    [
+      { userSymbol: 'Docs', serviceId: 'docs', version: 'v1' },
+      // 1.0.20: Drive v3 so para ler `trashed` de minuta excluida, no escopo drive existente.
+      { userSymbol: 'Drive', serviceId: 'drive', version: 'v3' }
+    ],
+    'Docs para paginacao e Drive v3 para o estado do arquivo, nos escopos ja concedidos'
   );
   // A 1.0.16 (nov/2026) passou a chamar a API do Cadastro da Advocacia (UrlFetchApp) e publicou
   // script.external_request, ja consentido em producao. Fica travado: so estes seis escopos.

@@ -35,6 +35,9 @@ export const ESTRUTURA = {
   // `situacao` (ativa, superada, erro) acrescentada em 23/09/2026: secoes 8 e 11.
   Arquivos: ['id_arquivo', 'id_acordo', 'tipo', 'versao', 'nome', 'url_drive', 'gerado_em', 'gerado_por', 'situacao'],
   UsuariosAutorizados: ['email', 'nome', 'papel', 'ativo', 'incluido_por', 'incluido_em'],
+  // 1.0.20 (10/12/2026): copia na conta do titular de tudo o que o Gerador e as
+  // operadoras geram no acervo (regra do titular: tudo no Drive dele).
+  Backups: ['id_origem', 'nome', 'caminho', 'id_copia', 'url_copia', 'origem_modificada_em', 'copiado_em', 'situacao'],
   Parametros: ['chave', 'valor', 'descricao', 'atualizado_por', 'atualizado_em']
 };
 

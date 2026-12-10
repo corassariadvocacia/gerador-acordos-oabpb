@@ -801,8 +801,11 @@ function renderizarCartao(dados) {
       // O endereco vem da planilha: se nao for HTTPS em host do Google, vira
       // texto, nunca link clicavel.
       const endereco = urlSegura(a.url_drive);
+      // 1.0.20: o clique passa pelo servidor, que confere se o arquivo ainda
+      // existe e, se foi excluido, restaura ou reconstitui antes de abrir.
       const conteudo = endereco
-        ? `<a href="${escaparHtml(endereco)}" target="_blank" rel="noopener">abrir</a>`
+        ? `<a href="${escaparHtml(endereco)}" target="_blank" rel="noopener"
+            data-arquivo="${escaparHtml(a.id_arquivo)}">abrir</a>`
         : '<span class="ajuda">link indisponível</span>';
       return `<li><span>${rotuloArquivo[a.tipo]}</span>${conteudo}</li>`;
     })
@@ -855,6 +858,7 @@ function renderizarCartao(dados) {
           ? `<ul class="lista-verbas">${listaArquivos}</ul>`
           : '<p class="ajuda">Ainda nao gerados. Marque a primeira etapa do fluxo para gerar o Word e o PDF.</p>'
       }
+      <p class="ajuda" id="aviso-arquivos" role="status"></p>
     </div>
     ${acordo.status === 'rascunho' && dados.propostaWhatsapp ? `<div class="bloco">
       <h3>Proposta para WhatsApp</h3>
@@ -921,6 +925,9 @@ function renderizarCartao(dados) {
   });
   conteudo.querySelectorAll('[data-pagar]').forEach((botao) => {
     botao.addEventListener('click', () => confirmarPagamento(acordo.id_acordo, botao.dataset.pagar));
+  });
+  conteudo.querySelectorAll('[data-arquivo]').forEach((link) => {
+    link.addEventListener('click', (evento) => abrirArquivoConferido(evento, link, acordo.id_acordo));
   });
   const autorizada = conteudo.querySelector('[data-acao-autorizada]');
   if (autorizada) {
@@ -1199,6 +1206,55 @@ function marcarProtocolo(idAcordo, idProcesso) {
       mensagem.textContent = erro && erro.message ? erro.message : String(erro);
     })
     .marcarProtocolo(idAcordo, idProcesso);
+}
+
+// 1.0.20: abre a minuta pelo servidor. A janela e aberta ja no clique (senao o
+// navegador bloqueia o pop-up depois da espera) e recebe o endereco que o
+// servidor devolver: o original, o restaurado da lixeira ou o reconstituido.
+function abrirArquivoConferido(evento, link, idAcordo) {
+  evento.preventDefault();
+  if (link.dataset.ocupado === 'sim') return;
+  link.dataset.ocupado = 'sim';
+  const aviso = document.getElementById('aviso-arquivos');
+  if (aviso) aviso.textContent = 'Conferindo o arquivo no Drive (se tiver sido excluído, o Gerador recria em até 1 minuto)…';
+  let janela = null;
+  try {
+    janela = window.open('', '_blank');
+    if (janela) janela.document.write('<p style="font-family:sans-serif">Abrindo o documento do acordo…</p>');
+  } catch (erro) {
+    janela = null;
+  }
+  google.script.run
+    .withSuccessHandler((resposta) => {
+      link.dataset.ocupado = '';
+      const endereco = urlSegura(resposta && resposta.url);
+      if (aviso) aviso.textContent = (resposta && resposta.aviso) || '';
+      if (!endereco) {
+        if (janela) janela.close();
+        if (aviso) aviso.textContent = 'O servidor não devolveu um endereço válido.';
+        return;
+      }
+      link.href = endereco;
+      if (janela) janela.location.href = endereco;
+      else if (aviso) aviso.textContent += ' Clique em "abrir" de novo para ver o arquivo.';
+      // Restaurado ou reconstituido: o cartao relido mostra os links novos.
+      if (resposta.como !== 'original') {
+        const texto = aviso ? aviso.textContent : '';
+        google.script.run
+          .withSuccessHandler((dados) => {
+            renderizarCartao(dados);
+            const novo = document.getElementById('aviso-arquivos');
+            if (novo) novo.textContent = texto;
+          })
+          .getAcordo(idAcordo);
+      }
+    })
+    .withFailureHandler((erro) => {
+      link.dataset.ocupado = '';
+      if (janela) janela.close();
+      if (aviso) aviso.textContent = `Não foi possível abrir: ${erro && erro.message ? erro.message : String(erro)}`;
+    })
+    .abrirArquivoAcordo(link.dataset.arquivo);
 }
 
 function abrirCartao(idAcordo) {

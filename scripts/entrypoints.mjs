@@ -36,7 +36,11 @@ export const ENTRYPOINTS_PRODUCAO = [
   'definirCredencialCadastro',
   // 1.0.17 (29/11/2026): acordo e peticao abertos ja preenchidos pela Central de Analise.
   'prefillPedidoCentral',
-  'emitirPeticaoCentral'
+  'emitirPeticaoCentral',
+  // 1.0.20 (10/12/2026): abrir minuta com restauracao/reconstituicao.
+  'abrirArquivoAcordo',
+  // 1.0.20: gatilho do titular que copia para o Drive dele o que as operadoras geram.
+  'backupArquivos'
 ];
 
 // O bundle de diagnostico nao vai para producao: ele existe para o projeto

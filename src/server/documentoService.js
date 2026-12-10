@@ -8,6 +8,8 @@ import { exigirVersaoEsperada } from '../lib/fluxo.js';
 import { formatarTermoDocumento } from './modeloDocumento.js';
 import { qualificacaoExecutado } from '../lib/modeloTermo.js';
 import { nomeDoArquivo, pastaDoMes } from './nomeArquivo.js';
+import { estadoPelaApi } from './driveEstado.js';
+import { copiaDeSeguranca } from './backupArquivos.js';
 
 const MARCADOR_PRIMEIRA = '{{CLAUSULA_PRIMEIRA}}';
 const MARCADOR_SEGUNDA = '{{CLAUSULA_SEGUNDA}}';
@@ -180,7 +182,9 @@ export function gerarDocumentoAcordo(idAcordo, conta, parametros) {
   }
 }
 
-function produzirDocumentos(acordo) {
+// `sufixo` (1.0.20) so e usado pela reconstituicao: os arquivos recriados levam
+// a marca no nome, para nunca se confundirem com a minuta original.
+function produzirDocumentos(acordo, { sufixo = '' } = {}) {
   const idAcordo = acordo.id_acordo;
   const dataAssinatura = dataIso(acordo.data_envio || acordo.data_assinatura);
 
@@ -215,7 +219,7 @@ function produzirDocumentos(acordo) {
 
   qualificacaoExecutado(acordo); // QUALIFICACAO_INCOMPLETA antes de tocar no Drive (06/11/2026)
   const copia = DriveApp.getFileById(parametro('template_acordo_id')).makeCopy(
-    `rascunho ${acordo.id_acordo} v${acordo.versao}`
+    `rascunho ${acordo.id_acordo} v${acordo.versao}${sufixo ? ` (${sufixo})` : ''}`
   );
   Docs.Documents.batchUpdate({ requests: [{ updateDocumentStyle: {
     documentStyle: { useFirstPageHeaderFooter: false, useEvenPageHeaderFooter: false },
@@ -233,8 +237,10 @@ function produzirDocumentos(acordo) {
   corpo.replaceText('\\{\\{DATA_ASSINATURA\\}\\}', formatarDataBr(dataAssinatura));
   const blocos = formatarTermoDocumento(documento, acordo);
 
-  const nomePdf = nomeDoArquivo(acordo.nome_executado, 'acordo', dataAssinatura);
-  const nomeDocx = nomeDoArquivo(acordo.nome_executado, 'acordo', dataAssinatura, 'docx');
+  const marca = sufixo ? ` (${sufixo})` : '';
+  const nomePdf = nomeDoArquivo(acordo.nome_executado, 'acordo', dataAssinatura).replace(/\.pdf$/, `${marca}.pdf`);
+  const nomeDocx = nomeDoArquivo(acordo.nome_executado, 'acordo', dataAssinatura, 'docx')
+    .replace(/\.docx$/, `${marca}.docx`);
   const pastaMes = pastaDoAcervo(dataAssinatura);
   const destino = pastaDoCaso(pastaMes, acordo.nome_executado);
   const pdfBlob = copia.getAs(MimeType.PDF).setName(nomePdf);
@@ -324,4 +330,170 @@ function registrarVersao(acordo, conta, versao, produto) {
     nomeDocx,
     versao
   };
+}
+
+// ---------------------------------------------------------------------------
+// 1.0.20 (10/12/2026) — minuta excluida do Drive.
+//
+// Os arquivos do termo sao criados no Drive de quem gerou (o app roda como
+// quem acessa). Quando a dona os exclui, o link do cartao passa a abrir "O
+// arquivo solicitado foi excluido" (relato da Edna, 10/12/2026: ACO-00195 e
+// ACO-00207 na lixeira da operadora; ACO-00188 excluido em definitivo). O
+// Gerador nunca apaga minuta. A abertura agora passa por aqui:
+//   1. arquivo existe e esta fora da lixeira -> abre o original;
+//   2. esta na lixeira e quem abre e a dona -> restaura (com os irmaos da
+//      mesma versao) e abre;
+//   3. senao -> reconstitui a versao a partir da Base, sem mudar etapa nem
+//      numero de versao; so substitui, na aba Arquivos, o que estiver perdido.
+// O texto reconstituido usa o modelo de clausulas vigente; o aviso para
+// conferir com o PDF assinado fica na tela (escolha do titular, 10/12/2026).
+// ---------------------------------------------------------------------------
+
+export const TIPOS_DO_TERMO = ['doc_editavel', 'docx', 'pdf_minuta'];
+
+export function idDoEndereco(url) {
+  const achado = String(url || '').match(/\/d\/([A-Za-z0-9_-]+)/);
+  return achado ? achado[1] : '';
+}
+
+// estado: 'ok' | 'lixeira' | 'inacessivel' (excluido em definitivo ou sem acesso)
+function situacaoNoDrive(url) {
+  const id = idDoEndereco(url);
+  if (!id) return { estado: 'inacessivel' };
+  let arquivo;
+  try {
+    arquivo = DriveApp.getFileById(id);
+  } catch (erro) {
+    return { estado: 'inacessivel' };
+  }
+  // A API e a fonte certa (ver driveEstado.js); o DriveApp so na falta dela.
+  const api = estadoPelaApi(id);
+  if (api) return { estado: api.estado, dona: api.dona, arquivo, id };
+  return { estado: arquivo.isTrashed() ? 'lixeira' : 'ok', dona: null, arquivo, id };
+}
+
+// So a dona consegue tirar da lixeira; para as demais contas o Drive recusa e
+// a reconstituicao assume. A conferencia depois do pedido usa a mesma fonte.
+function tentarRestaurar(situacao) {
+  if (situacao.estado !== 'lixeira' || situacao.dona === false) return false;
+  try {
+    situacao.arquivo.setTrashed(false);
+    const depois = estadoPelaApi(situacao.id);
+    return depois ? depois.estado === 'ok' : !situacao.arquivo.isTrashed();
+  } catch (erro) {
+    return false;
+  }
+}
+
+function registrosDaVersao(idAcordo, versao) {
+  return lerTodos('Arquivos').filter((a) =>
+    String(a.id_acordo) === String(idAcordo) &&
+    Number(a.versao) === Number(versao) &&
+    TIPOS_DO_TERMO.includes(String(a.tipo)) &&
+    ['', 'ativa'].includes(String(a.situacao || '').toLowerCase()));
+}
+
+export const AVISO_RECONSTITUIDO =
+  'O arquivo original foi excluído do Drive de quem o gerou. O Gerador recriou esta versão a partir dos ' +
+  'dados do acordo, com o modelo de cláusulas atual: confira com o PDF assinado antes de usar.';
+export const AVISO_RESTAURADO = 'O arquivo estava na lixeira de quem o gerou e foi restaurado.';
+export const AVISO_BACKUP =
+  'O arquivo original foi excluído do Drive de quem o gerou. Abrindo a cópia de segurança guardada no Drive do ' +
+  'titular (somente leitura): para editar, use Arquivo > Fazer uma cópia.';
+
+export function abrirArquivoDoAcordo(idArquivo, conta) {
+  if (!/^ARQ-\d{3,}$/.test(String(idArquivo || ''))) throw new Error('ARQUIVO_INVALIDO');
+  const registro = lerTodos('Arquivos').find((a) => String(a.id_arquivo) === String(idArquivo));
+  if (!registro || !TIPOS_DO_TERMO.includes(String(registro.tipo))) throw new Error('ARQUIVO_NAO_ENCONTRADO');
+
+  const situacao = situacaoNoDrive(registro.url_drive);
+  if (situacao.estado === 'ok') return { url: registro.url_drive, como: 'original' };
+
+  if (tentarRestaurar(situacao)) {
+    // Os tres arquivos da versao costumam ir juntos para a lixeira.
+    const restaurados = [registro.id_arquivo];
+    for (const irmao of registrosDaVersao(registro.id_acordo, registro.versao)) {
+      if (String(irmao.id_arquivo) === String(registro.id_arquivo)) continue;
+      if (tentarRestaurar(situacaoNoDrive(irmao.url_drive))) restaurados.push(irmao.id_arquivo);
+    }
+    comTrava(() => registrarEvento({
+      conta,
+      acao: 'restaurarArquivo',
+      entidade: 'Acordos',
+      idEntidade: registro.id_acordo,
+      depois: { versao: registro.versao, arquivos: restaurados },
+      justificativa: ''
+    }));
+    return { url: registro.url_drive, como: 'restaurado', aviso: AVISO_RESTAURADO };
+  }
+
+  // Copia de seguranca na conta do titular (rotina backupArquivos): e o texto
+  // exato do original, inclusive com as edicoes da operadora; vem antes da
+  // reconstituicao, que usa o modelo atual.
+  const copia = copiaDeSeguranca(idDoEndereco(registro.url_drive));
+  if (copia) return { url: copia, como: 'backup', aviso: AVISO_BACKUP };
+
+  const urls = reconstituirVersao(registro, conta);
+  if (!urls[registro.tipo]) throw new Error('RECONSTITUICAO_SEM_ARQUIVO: ' + registro.tipo);
+  return { url: urls[registro.tipo], como: 'reconstituido', aviso: AVISO_RECONSTITUIDO };
+}
+
+function reconstituirVersao(registro, conta) {
+  const idAcordo = registro.id_acordo;
+  const versao = Number(registro.versao) || 1;
+  comTrava(() => {
+    exigirGeracaoLivre(idAcordo);
+    propriedades().setProperty(`${PREFIXO_GERACAO}${idAcordo}`, String(Date.now()));
+  });
+  try {
+    const acordo = lerTodos('Acordos').find((a) => String(a.id_acordo) === String(idAcordo));
+    if (!acordo) throw new Error('ACORDO_NAO_ENCONTRADO');
+    const hoje = Utilities.formatDate(new Date(), 'America/Fortaleza', 'dd-MM-yyyy');
+    const produto = produzirDocumentos({ ...acordo, versao }, { sufixo: `reconstituido ${hoje}` });
+    const novos = { doc_editavel: produto.copia, docx: produto.docxSalvo, pdf_minuta: produto.pdfSalvo };
+    return comGravacaoProtegida(['Arquivos', 'EventosAuditoria'], () => {
+      garantirColuna('Arquivos', 'situacao');
+      const daVersao = registrosDaVersao(idAcordo, versao);
+      const urls = {};
+      const substituidos = [];
+      for (const tipo of TIPOS_DO_TERMO) {
+        const atual = daVersao.find((a) => String(a.tipo) === tipo);
+        const novo = novos[tipo];
+        const perdido = !atual || situacaoNoDrive(atual.url_drive).estado !== 'ok';
+        if (perdido && novo) {
+          if (atual) atualizar('Arquivos', 'id_arquivo', atual.id_arquivo, { situacao: 'excluida' });
+          inserir('Arquivos', {
+            id_arquivo: proximoId('Arquivos'),
+            id_acordo: idAcordo,
+            tipo,
+            versao,
+            nome: novo.getName(),
+            url_drive: novo.getUrl(),
+            gerado_em: new Date(),
+            gerado_por: conta,
+            situacao: 'ativa'
+          });
+          urls[tipo] = novo.getUrl();
+          substituidos.push(tipo);
+        } else {
+          // Original intacto: a copia recem-criada sobraria duplicada no acervo.
+          if (novo) {
+            try { novo.setTrashed(true); } catch (erro) { /* copia nossa; sobra sem dano */ }
+          }
+          urls[tipo] = atual ? atual.url_drive : '';
+        }
+      }
+      registrarEvento({
+        conta,
+        acao: 'reconstituirDocumento',
+        entidade: 'Acordos',
+        idEntidade: idAcordo,
+        depois: { versao, substituidos, origem: registro.id_arquivo },
+        justificativa: 'arquivo original excluido do Drive'
+      });
+      return urls;
+    });
+  } finally {
+    liberarGeracao(idAcordo);
+  }
 }

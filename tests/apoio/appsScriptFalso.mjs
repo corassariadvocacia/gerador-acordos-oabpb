@@ -108,7 +108,9 @@ export function montarAppsScript({
   abas: dadosIniciais = {}
 } = {}) {
   const escritas = [];
-  const drive = { criados: [], lixeira: [], movidos: [], comTravaPresa: 0 };
+  // excluidos: apagados em definitivo (getFileById falha); alheios: na lixeira
+  // de outra conta (restaurar e recusado).
+  const drive = { criados: [], lixeira: [], movidos: [], comTravaPresa: 0, excluidos: new Set(), alheios: new Set() };
   const trava = { presa: false, flushAntesDeSoltar: 0, solturas: 0, flushes: 0 };
   const props = new Map([
     ['PLANILHA_ID', 'planilha-1'],
@@ -152,7 +154,17 @@ export function montarAppsScript({
       },
       getUrl: () => `https://drive.google.com/file/d/${id}/view`,
       moveTo: (pasta) => drive.movidos.push({ id, pasta: pasta.nome }),
-      setTrashed: () => drive.lixeira.push(id),
+      // 1.0.20: lixeira com volta (so a dona tira) e consulta de estado.
+      setTrashed: (valor = true) => {
+        if (valor === false) {
+          if (drive.alheios.has(id)) throw new Error('Acesso negado: so a dona restaura');
+          const posicao = drive.lixeira.indexOf(id);
+          if (posicao > -1) drive.lixeira.splice(posicao, 1);
+          return;
+        }
+        drive.lixeira.push(id);
+      },
+      isTrashed: () => drive.lixeira.includes(id),
       getAs: () => ({ setName: (n) => ({ nomeBlob: n }) }),
       makeCopy(novoNome) {
         if (trava.presa) drive.comTravaPresa += 1;
@@ -209,7 +221,10 @@ export function montarAppsScript({
   };
   globalThis.DriveApp = {
     getFolderById: (id) => pasta(id),
-    getFileById: (id) => drive.criados.find((a) => a.id === id) || arquivo(id)
+    getFileById: (id) => {
+      if (drive.excluidos.has(id)) throw new Error('Arquivo nao encontrado');
+      return drive.criados.find((a) => a.id === id) || arquivo(id);
+    }
   };
   const documentos = [];
   function paragrafoFalso(texto = '') {

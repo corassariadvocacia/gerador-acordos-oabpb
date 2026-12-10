@@ -22,6 +22,7 @@ import {
   backupDiario as backupDiarioInterno,
   instalarGatilhos as instalarGatilhosInterno
 } from './backup.js';
+import { backupArquivos as backupArquivosInterno } from './backupArquivos.js';
 
 // Propriedades (Script Properties) que governam bootstrap e diagnostico.
 // ADMIN_INICIAL nomeia o titular: enquanto ela nao existir, ninguem cria
@@ -172,6 +173,24 @@ export function backupDiario() {
 export function instalarGatilhos() {
   exigirPermissao('inicializarAmbiente');
   return instalarGatilhosInterno();
+}
+
+// 1.0.20: o gatilho de backup precisa ser do titular (roda como quem o
+// instalou). Quando um administrador abre o app, confere e instala o que falta.
+// Nunca derruba a abertura do app.
+export function garantirGatilhosDoAdministrador(usuario) {
+  if (!usuario || usuario.papel !== 'administrador') return null;
+  try {
+    return instalarGatilhosInterno();
+  } catch (erro) {
+    return { erro: String(erro && erro.message ? erro.message : erro) };
+  }
+}
+
+export function backupArquivos() {
+  const conta = Session.getActiveUser().getEmail();
+  if (conta) exigirPermissao('executarBackup');
+  return backupArquivosInterno(conta || 'gatilho');
 }
 
 // Configuracao inicial, rodada pelo editor do Apps Script. Ambiente novo: so o
